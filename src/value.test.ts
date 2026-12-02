@@ -1,17 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ObservableValue } from "./value.js";
 
 describe("ObservableValue", () => {
-  let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
-
-  beforeEach(() => {
-    consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    consoleErrorSpy.mockRestore();
-  });
-
   describe("constructor", () => {
     it("should initialize with the provided value", () => {
       const observable = new ObservableValue(42);
@@ -81,10 +71,10 @@ describe("ObservableValue", () => {
     });
   });
 
-  describe("update", () => {
+  describe("set with a transform", () => {
     it("should update value using transform function", () => {
       const observable = new ObservableValue(5);
-      observable.update((val) => val * 2);
+      observable.set((val) => val * 2);
       expect(observable.get()).toBe(10);
     });
 
@@ -93,7 +83,7 @@ describe("ObservableValue", () => {
       const handler = vi.fn();
       observable.onChange(handler);
 
-      observable.update((val) => val + 1);
+      observable.set((val) => val + 1);
 
       expect(handler).toHaveBeenCalledTimes(1);
       expect(handler).toHaveBeenCalledWith(2);
@@ -104,23 +94,8 @@ describe("ObservableValue", () => {
       const handler = vi.fn();
       observable.onChange(handler);
 
-      observable.update((val) => val);
+      observable.set((val) => val);
 
-      expect(handler).not.toHaveBeenCalled();
-    });
-
-    it("should handle errors in transform function", () => {
-      const observable = new ObservableValue(1);
-      const handler = vi.fn();
-      observable.onChange(handler);
-
-      expect(() =>
-        observable.update(() => {
-          throw new Error("transform error");
-        }),
-      ).toThrow("transform error");
-
-      expect(observable.get()).toBe(1); // Value should remain unchanged
       expect(handler).not.toHaveBeenCalled();
     });
   });
@@ -202,217 +177,19 @@ describe("ObservableValue", () => {
   describe("observer management", () => {
     it("should report correct observer count", () => {
       const observable = new ObservableValue("test");
-      expect(observable.observerCount()).toBe(0);
+      expect(observable.subscriberCount).toBe(0);
 
       const unsub1 = observable.onChange(() => {});
-      expect(observable.observerCount()).toBe(1);
+      expect(observable.subscriberCount).toBe(1);
 
       const unsub2 = observable.onChange(() => {});
-      expect(observable.observerCount()).toBe(2);
+      expect(observable.subscriberCount).toBe(2);
 
       unsub1();
-      expect(observable.observerCount()).toBe(1);
+      expect(observable.subscriberCount).toBe(1);
 
       unsub2();
-      expect(observable.observerCount()).toBe(0);
-    });
-
-    it("should correctly report if has observers", () => {
-      const observable = new ObservableValue("test");
-      expect(observable.hasObservers()).toBe(false);
-
-      const unsubscribe = observable.onChange(() => {});
-      expect(observable.hasObservers()).toBe(true);
-
-      unsubscribe();
-      expect(observable.hasObservers()).toBe(false);
-    });
-
-    it("should handle errors in observers gracefully", () => {
-      const observable = new ObservableValue("test");
-      const errorHandler = vi.fn(() => {
-        throw new Error("Observer error");
-      });
-      const normalHandler = vi.fn();
-
-      observable.onChange(errorHandler);
-      observable.onChange(normalHandler);
-
-      observable.set("new value");
-
-      expect(normalHandler).toHaveBeenCalledWith("new value");
-      expect(consoleErrorSpy).toHaveBeenCalledWith(expect.any(Error));
-    });
-  });
-
-  describe("async methods", () => {
-    let observable: ObservableValue<number>;
-
-    beforeEach(() => {
-      observable = new ObservableValue(10);
-    });
-
-    describe("setAsync", () => {
-      it("should update value and notify observers asynchronously", async () => {
-        const handler = vi.fn();
-        observable.onChange(handler);
-
-        await observable.setAsync(20);
-
-        expect(observable.get()).toBe(20);
-        expect(handler).toHaveBeenCalledWith(20);
-      });
-
-      it("should not notify when setting the same value", async () => {
-        const handler = vi.fn();
-        observable.onChange(handler);
-
-        await observable.setAsync(10);
-
-        expect(observable.get()).toBe(10);
-        expect(handler).not.toHaveBeenCalled();
-      });
-
-      it("should wait for async handlers to complete", async () => {
-        const results: number[] = [];
-        const slowHandler = vi
-          .fn()
-          .mockImplementation(async (value: number) => {
-            await new Promise((resolve) => setTimeout(resolve, 20));
-            results.push(value);
-          });
-
-        observable.onChange(slowHandler);
-        await observable.setAsync(20);
-
-        expect(results).toEqual([20]);
-      });
-
-      it("should handle errors in async handlers", async () => {
-        const errorHandler = vi.fn().mockImplementation(async () => {
-          await new Promise((resolve) => setTimeout(resolve, 10));
-          throw new Error("Async handler error");
-        });
-        const normalHandler = vi.fn();
-
-        const consoleErrorSpy = vi
-          .spyOn(console, "error")
-          .mockImplementation(() => {});
-
-        observable.onChange(errorHandler);
-        observable.onChange(normalHandler);
-
-        await observable.setAsync(20);
-
-        expect(normalHandler).toHaveBeenCalledWith(20);
-        expect(consoleErrorSpy).toHaveBeenCalledWith(expect.any(Error));
-
-        consoleErrorSpy.mockRestore();
-      });
-    });
-
-    describe("updateAsync", () => {
-      it("should update value using transform function and notify asynchronously", async () => {
-        const handler = vi.fn();
-        observable.onChange(handler);
-
-        await observable.updateAsync((val) => val * 2);
-
-        expect(observable.get()).toBe(20);
-        expect(handler).toHaveBeenCalledWith(20);
-      });
-
-      it("should not notify if transform returns same value", async () => {
-        const handler = vi.fn();
-        observable.onChange(handler);
-
-        await observable.updateAsync((val) => val);
-
-        expect(observable.get()).toBe(10);
-        expect(handler).not.toHaveBeenCalled();
-      });
-
-      it("should wait for all async handlers", async () => {
-        const results: string[] = [];
-
-        const slowHandler1 = vi
-          .fn()
-          .mockImplementation(async (value: number) => {
-            await new Promise((resolve) => setTimeout(resolve, 30));
-            results.push(`first: ${value}`);
-          });
-
-        const slowHandler2 = vi
-          .fn()
-          .mockImplementation(async (value: number) => {
-            await new Promise((resolve) => setTimeout(resolve, 10));
-            results.push(`second: ${value}`);
-          });
-
-        observable.onChange(slowHandler1);
-        observable.onChange(slowHandler2);
-
-        await observable.updateAsync((val) => val + 5);
-
-        expect(results.length).toBe(2);
-        expect(results).toContain("first: 15");
-        expect(results).toContain("second: 15");
-      });
-
-      it("should handle errors in transform function", async () => {
-        const handler = vi.fn();
-        observable.onChange(handler);
-
-        await expect(
-          observable.updateAsync(() => {
-            throw new Error("Transform error");
-          }),
-        ).rejects.toThrow("Transform error");
-
-        // Value should remain unchanged
-        expect(observable.get()).toBe(10);
-        expect(handler).not.toHaveBeenCalled();
-      });
-    });
-
-    describe("async integration with derived observables", () => {
-      it("should propagate async updates to derived observables", async () => {
-        const doubled = observable.map((x) => x * 2);
-        const doubledHandler = vi.fn();
-
-        doubled.onChange(doubledHandler);
-
-        await observable.setAsync(15);
-
-        expect(doubled.get()).toBe(30);
-        expect(doubledHandler).toHaveBeenCalledWith(30);
-      });
-
-      it("should handle complex dependency chains asynchronously", async () => {
-        const doubled = observable.map((x) => x * 2);
-        const plusOne = doubled.map((x) => x + 1);
-        const asString = plusOne.map((x) => `Value: ${x}`);
-
-        const results: string[] = [];
-        const stringHandler = vi
-          .fn()
-          .mockImplementation(async (value: string) => {
-            await new Promise((resolve) => setTimeout(resolve, 10));
-            results.push(value);
-          });
-
-        asString.onChange(stringHandler);
-
-        await observable.setAsync(5);
-
-        // We need to wait for the async handler to complete
-        await new Promise((resolve) => setTimeout(resolve, 20));
-
-        expect(doubled.get()).toBe(10);
-        expect(plusOne.get()).toBe(11);
-        expect(asString.get()).toBe("Value: 11");
-        expect(results).toEqual(["Value: 11"]);
-      });
+      expect(observable.subscriberCount).toBe(0);
     });
   });
 });

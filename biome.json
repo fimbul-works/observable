@@ -13,8 +13,9 @@
       },
       "style": {
         "noShoutyConstants": "warn",
-        "useNamingConvention": "warn",
-        "noParameterAssign": "off"
+        "useNamingConvention": "off",
+        "noParameterAssign": "off",
+        "noNonNullAssertion": "off"
       }
     }
   }

@@ -1,7 +1,7 @@
 {
   "name": "@fimbul-works/observable",
   "description": "A lightweight, strongly-typed TypeScript library for reactive programming patterns, providing observable collections, values, and event handling.",
-  "version": "2.2.2",
+  "version": "3.0.0",
   "type": "module",
   "private": false,
   "license": "MIT",
@@ -71,21 +71,36 @@
   },
   "files": [
     "dist",
+    "docs",
     "README.md",
     "LICENSE"
   ],
   "sideEffects": false,
   "scripts": {
-    "build": "rm -rf dist && pnpm build:esm && pnpm build:cjs",
+    "clean": "rm -rf dist",
+    "clean:bundles": "rm -rf bundles",
+    "build": "pnpm clean && pnpm build:esm && pnpm build:cjs && pnpm build:docs",
     "build:esm": "tsc -p tsconfig.json",
     "build:cjs": "tsc -p tsconfig.cjs.json && echo '{\"type\":\"commonjs\"}' > dist/cjs/package.json",
+    "build:bundles": "pnpm clean:bundles && NODE_OPTIONS='--max-old-space-size=4096' tsdown",
+    "build:all": "pnpm build && pnpm build:bundles && pnpm sizes",
+    "build:docs": "typedoc",
+    "format": "npx biome format --write",
     "test": "vitest",
-    "format": "npx biome format --write src *.json",
-    "prepublishOnly": "npm run build"
+    "sizes": "npx bundle-size",
+    "prepublishOnly": "pnpm run build"
+  },
+  "dependencies": {
+    "@fimbul-works/hvat": "^1.4.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.3.10",
-    "typescript": "^5.9.3",
-    "vitest": "^4.0.16"
+    "@biomejs/biome": "2.6.4",
+    "@fimbul-works/bundle-size": "^2.0.0",
+    "@types/node": "^26.6.6",
+    "tsdown": "^0.23.0",
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-markdown": "^4.13.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.3"
   }
 }

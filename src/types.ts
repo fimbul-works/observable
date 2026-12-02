@@ -1,11 +1,12 @@
 /**
  * Events that can occur on a collection
  */
-export type CollectionEvent<K, V> = {
+export type CollectionEvent<K, V, C> = {
   type: "add" | "update" | "delete" | "clear";
   key: K;
   value?: V;
   oldValue?: V;
+  collection: C;
 };
 
 /**
@@ -29,3 +30,9 @@ export type EventHandler<T = unknown, R = void> = (data: T) => R;
  * @returns A Promise that resolves to void, or void
  */
 export type ErrorHandler<T = Error> = (error: T) => Promise<void> | void;
+
+/**
+ * Cleanup function type, used to remove event handlers or perform other cleanup tasks.
+ * @returns void.
+ */
+export type CleanupFunction = () => void;
